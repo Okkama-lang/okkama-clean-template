@@ -1,0 +1,34 @@
+module interface/cli/commands;
+
+import "../../booking/usecases/register" take RegisterBooking;
+import "../../booking/domain/model" take BookingError;
+import "strings/parse" take Number, InvalidInteger;
+import "io/stdout" take Stdout;
+
+object BookingCommand {
+    has booking is RegisterBooking;
+    BookingCommand(:booking);
+
+    run(args is @string) is int {
+        let out = Stdout();
+        if args.size() == 0 {
+            out.writeln("Usage: blade run -- book TRAINER START END (minutes since midnight)");
+            return 0;
+        }
+        if args.size() != 4 || args[0] != "book" {
+            out.writeln("Expected: book TRAINER START END");
+            return 2;
+        }
+        try {
+            booking.register(Number(args[1]).int(), Number(args[2]).int(), Number(args[3]).int());
+            out.writeln("Booked. Count: " + booking.count().string());
+            0;
+        } catch failure is InvalidInteger {
+            out.writeln("TRAINER, START and END must be integers");
+            2;
+        } catch failure is BookingError {
+            out.writeln(failure.text());
+            2;
+        };
+    }
+}

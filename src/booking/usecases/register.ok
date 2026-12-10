@@ -1,0 +1,17 @@
+module booking/usecases/register;
+
+import "../domain/model" take Slot;
+import "repository" take ScheduleRepository;
+
+object RegisterBooking {
+    has repository is ScheduleRepository;
+    RegisterBooking(:repository);
+
+    register(trainer is int, start is int, end is int) is void {
+        let current = repository.load();
+        let revised = current.book(Slot(trainer: trainer, start: start, end: end));
+        repository.save(revised);
+    }
+
+    count() is int { repository.load().count(); }
+}

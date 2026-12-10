@@ -1,0 +1,13 @@
+module trainers/usecases/profile;
+
+object TrainerProfile {
+    has name, photo_url is string;
+    TrainerProfile(:name, :photo_url);
+
+    display_name() is string { name; }
+    avatar_url() is string { photo_url; }
+}
+
+role TrainerProfiles {
+    async read() is TrainerProfile;
+}

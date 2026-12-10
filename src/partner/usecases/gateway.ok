@@ -1,0 +1,5 @@
+module partner/usecases/gateway;
+
+role PartnerGateway {
+    async fetch() is string;
+}

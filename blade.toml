@@ -1,0 +1,7 @@
+[module]
+name = "clean_template"
+version = "0.1.0"
+
+[build]
+entry = "src/cmd/cli.ok"
+output = "target/cli.spb"

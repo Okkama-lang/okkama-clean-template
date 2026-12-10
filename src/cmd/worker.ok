@@ -1,0 +1,21 @@
+module cmd/worker;
+
+import "../booking/domain/model" take Slot;
+import "../booking/usecases/register" take RegisterBooking;
+import "../booking/store/memory" take InMemorySchedules;
+import "../worker/booking" take BookingWorker;
+import "async/channel" take Channel;
+import "io/stdout" take Stdout;
+
+async main() is int {
+    let jobs is Channel<Slot> = Channel(capacity: 1);
+    let producer = jobs.sending();
+    defer producer.close();
+    let service = RegisterBooking(repository: InMemorySchedules());
+    let work = spawn BookingWorker(booking: service).drain(jobs.receiving());
+    await producer.send(Slot(trainer: 1, start: 600, end: 660));
+    await producer.send(Slot(trainer: 1, start: 660, end: 720));
+    producer.close();
+    Stdout().writeln("Processed: " + (await work).string());
+    0;
+}

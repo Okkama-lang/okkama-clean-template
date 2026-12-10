@@ -1,0 +1,36 @@
+module cmd/cron;
+
+import "../trainers/usecases/profile" take TrainerProfile, TrainerProfiles;
+import "../trainers/integrations/directory" take HttpTrainerDirectory;
+import "../partner/gateway/http" take HttpPartner;
+import "cli/arguments" take ProcessArguments;
+import "http/client" take HttpClient;
+import "io/stdout" take Stdout;
+
+hidden object DemoDirectory does TrainerProfiles {
+    DemoDirectory();
+
+    async read() is TrainerProfile {
+        TrainerProfile(name: "Alex", photo_url: "https://example.com/avatar.png");
+    }
+}
+
+async main() is int {
+    let out = Stdout();
+    let args = ProcessArguments().strings();
+    if args.size() == 1 && args[0] == "--demo" {
+        let profile = await DemoDirectory().read();
+        out.writeln("Trainer: " + profile.display_name());
+        return 0;
+    }
+    if args.size() != 1 {
+        out.writeln("Usage: make cron URL=https://YOUR-DIRECTORY/trainer/ID (or make cron-demo)");
+        return 2;
+    }
+    let client = HttpClient();
+    defer client.close();
+    let gateway = HttpPartner(client: client, url: args[0]);
+    let profile = await HttpTrainerDirectory(upstream: gateway).read();
+    out.writeln("Trainer: " + profile.display_name());
+    0;
+}

@@ -1,0 +1,17 @@
+module cmd/web;
+
+import "../booking/usecases/register" take RegisterBooking;
+import "../booking/store/memory" take InMemorySchedules;
+import "../interface/web/booking" take BookingRoutes;
+import "web/app" take WebApplication;
+import "cli/arguments" take ProcessArguments;
+import "strings/parse" take Number;
+
+async main() is int {
+    let args = ProcessArguments().strings();
+    let port = if args.size() == 0 { 8080; } else { Number(args[0]).int(); };
+    let register = RegisterBooking(repository: InMemorySchedules());
+    let router = BookingRoutes(booking: register);
+    await WebApplication(routes: router.routes()).listen("127.0.0.1", port);
+    0;
+}

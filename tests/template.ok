@@ -1,0 +1,106 @@
+module tests/template;
+
+import "../src/booking/domain/model" take BookingError;
+import "../src/booking/usecases/register" take RegisterBooking;
+import "../src/booking/store/memory" take InMemorySchedules;
+import "../src/interface/web/booking" take BookingRoutes;
+import "../src/partner/gateway/http" take HttpPartner, PartnerFailure;
+import "web/app" take WebApplication;
+import "http/client" take HttpClient;
+import "http/endpoint" take LoopbackEndpoints;
+import "http/body" take JsonBody;
+import "http/status" take Status;
+import "json" take Json, JsonField;
+import "time/duration" take Duration;
+import "../src/trainers/integrations/directory" take HttpTrainerDirectory;
+import "../src/trainers/usecases/profile" take TrainerProfiles;
+import "web/routing" take WebRoutes, Get;
+import "web/request" take WebRequest;
+import "web/reply" take JsonReply;
+import "http/message" take Responding;
+
+test "adjacent times and different trainers are independent" {
+    let repo = InMemorySchedules();
+    let register = RegisterBooking(repository: repo);
+    register.register(1, 600, 660);
+    register.register(1, 660, 720);
+    register.register(2, 630, 690);
+    test.is(register.count(), 3);
+    test.is(repo.load().count(), 3);
+}
+
+test "rejected booking does not change the stored schedule" {
+    let repo = InMemorySchedules();
+    let register = RegisterBooking(repository: repo);
+    register.register(1, 600, 660);
+    test.is(test.throws(BookingError) { register.register(1, 630, 690); }, BookingError.overlap);
+    test.is(test.throws(BookingError) { register.register(1, 700, 700); }, BookingError.invalid_interval);
+    test.is(register.count(), 1);
+}
+
+async test "web and outbound adapter work over loopback" {
+    let repo = InMemorySchedules();
+    let register = RegisterBooking(repository: repo);
+    let routes = BookingRoutes(booking: register).routes();
+    let server = (await WebApplication(routes: routes).server("127.0.0.1", 0)).started();
+    let base = "http://127.0.0.1:" + server::Local::port.string();
+    let client = HttpClient(endpoints: LoopbackEndpoints());
+    defer client.close();
+
+    let health = HttpPartner(client: client, url: base + "/health");
+    test.is(await health.fetch(), "ok");
+    let rejected = HttpPartner(client: client, url: base + "/absent");
+    let result = try {
+        await rejected.fetch();
+        0;
+    } catch failure is PartnerFailure {
+        match failure {
+            case PartnerFailure.status(code): code;
+        };
+    };
+    test.is(result, 404);
+
+    let slot = Json(JsonField("trainer", 1), JsonField("start", 600), JsonField("end", 660));
+    let created = await client.post(url: base + "/bookings", body: JsonBody(slot));
+    test.is(created::Head::status, Status.created);
+    let created_body = await created.json();
+    test.is(created_body.int("count"), 1);
+
+    let conflict = await client.post(url: base + "/bookings", body: JsonBody(slot));
+    test.is(conflict::Head::status, Status.conflict);
+    test.is(await conflict.text(), "Time overlaps another booking");
+
+    let invalid = await client.post(url: base + "/bookings", body: JsonBody(Json(fields: [])));
+    test.is(invalid::Head::status, Status.unprocessable_content);
+    test.ok((await invalid.text()).contains("/trainer"));
+
+    let count = await client.get(base + "/bookings");
+    test.is(count::Head::status, Status.ok);
+    let count_body = await count.json();
+    test.is(count_body.int("count"), 1);
+    await server.drain(limit: Duration(seconds: 5.rat()));
+}
+
+hidden object MockDirectory {
+    MockDirectory();
+
+    async profile(request is WebRequest) is Responding {
+        JsonReply(Json(JsonField("name", "Ada"), JsonField("photo_url", "https://example.org/ada.png")));
+    }
+}
+
+async test "external trainer directory maps a real HTTP response to a profile" {
+    let handler = MockDirectory();
+    let routes = WebRoutes(Get(path: "/trainer/7", endpoint: handler.profile));
+    let server = (await WebApplication(routes: routes).server("127.0.0.1", 0)).started();
+    let url = "http://127.0.0.1:" + server::Local::port.string() + "/trainer/7";
+    let client = HttpClient(endpoints: LoopbackEndpoints());
+    defer client.close();
+    let directory is TrainerProfiles = HttpTrainerDirectory(upstream: HttpPartner(client: client, url: url));
+    let profile = await directory.read();
+    test.is(profile.display_name(), "Ada");
+    test.is(profile.avatar_url(), "https://example.org/ada.png");
+    await server.drain(limit: Duration(seconds: 5.rat()));
+}
+
+main() is int { 0; }

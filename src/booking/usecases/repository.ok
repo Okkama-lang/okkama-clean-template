@@ -1,0 +1,8 @@
+module booking/usecases/repository;
+
+import "../domain/model" take Schedule;
+
+role ScheduleRepository {
+    load() is Schedule;
+    save(schedule is Schedule) is void;
+}

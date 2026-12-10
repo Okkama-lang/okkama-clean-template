@@ -1,0 +1,11 @@
+module cmd/cli;
+
+import "../booking/usecases/register" take RegisterBooking;
+import "../booking/store/memory" take InMemorySchedules;
+import "../interface/cli/commands" take BookingCommand;
+import "cli/arguments" take ProcessArguments;
+
+main() is int {
+    let register = RegisterBooking(repository: InMemorySchedules());
+    BookingCommand(booking: register).run(ProcessArguments().strings());
+}

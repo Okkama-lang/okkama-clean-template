@@ -1,0 +1,145 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "Okkama Clean Template",
+    "version": "0.1.0",
+    "description": "A single-day, in-memory booking example; no authentication."
+  },
+  "servers": [
+    {
+      "url": "http://127.0.0.1:8080"
+    }
+  ],
+  "paths": {
+    "/health": {
+      "get": {
+        "operationId": "health",
+        "responses": {
+          "200": {
+            "description": "Ready",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/bookings": {
+      "get": {
+        "operationId": "countBookings",
+        "responses": {
+          "200": {
+            "description": "Current number of bookings",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BookingCount"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "operationId": "registerBooking",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BookingRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Booked",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BookingCount"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Malformed JSON or invalid booking interval"
+          },
+          "409": {
+            "description": "Overlapping slot for this trainer",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Request exceeds the body limit"
+          },
+          "415": {
+            "description": "Unsupported content type"
+          },
+          "422": {
+            "description": "Missing field or wrong JSON field type",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "BookingRequest": {
+        "type": "object",
+        "required": [
+          "trainer",
+          "start",
+          "end"
+        ],
+        "properties": {
+          "trainer": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "start": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 1439,
+            "description": "Inclusive minute since midnight"
+          },
+          "end": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 1440,
+            "description": "Exclusive minute since midnight; strictly greater than start"
+          }
+        }
+      },
+      "BookingCount": {
+        "type": "object",
+        "required": [
+          "count"
+        ],
+        "properties": {
+          "count": {
+            "type": "integer",
+            "minimum": 0
+          }
+        }
+      }
+    }
+  }
+}

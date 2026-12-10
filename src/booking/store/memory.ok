@@ -1,0 +1,13 @@
+module booking/store/memory;
+
+import "../domain/model" take Schedule;
+import "../usecases/repository" take ScheduleRepository;
+import "async/atomic" take Atomic;
+
+object InMemorySchedules does ScheduleRepository {
+    has state is Atomic<Schedule> = Atomic(Schedule());
+    InMemorySchedules();
+
+    load() is Schedule { state.value(); }
+    save(schedule is Schedule) is void { state.replace(schedule); }
+}

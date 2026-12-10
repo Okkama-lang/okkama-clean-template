@@ -1,0 +1,17 @@
+module worker/booking;
+
+import "../booking/domain/model" take Slot;
+import "../booking/usecases/register" take RegisterBooking;
+import "async/channel" take Receiving;
+
+object BookingWorker {
+    has booking is RegisterBooking;
+    BookingWorker(:booking);
+
+    async drain(input is Receiving<Slot>) is int {
+        for await input -> job {
+            booking.register(job.trainer_id(), job.starts_at(), job.ends_at());
+        }
+        booking.count();
+    }
+}

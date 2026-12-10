@@ -1,0 +1,35 @@
+module booking/domain/model;
+
+enum BookingError is Error = (invalid_interval, overlap);
+
+object Slot {
+    has trainer, start, end is int;
+    Slot(:trainer, :start, :end);
+
+    valid() is bool {
+        trainer > 0 && start >= 0 && start < end && end <= 1440;
+    }
+
+    overlaps(other is Slot) is bool {
+        trainer == other.trainer_id() && start < other.ends_at() && other.starts_at() < end;
+    }
+
+    trainer_id() is int { trainer; }
+    starts_at() is int { start; }
+    ends_at() is int { end; }
+}
+
+object Schedule {
+    has slots is @Slot = [];
+    Schedule();
+
+    book(slot is Slot) is ^Schedule {
+        confirm slot.valid() else throw BookingError.invalid_interval;
+        for slots -> item {
+            confirm !item.overlaps(slot) else throw BookingError.overlap;
+        }
+        ^slots = slots + [slot];
+    }
+
+    count() is int { slots.size(); }
+}

@@ -1,0 +1,44 @@
+module interface/web/booking;
+
+import "../../booking/usecases/register" take RegisterBooking;
+import "../../booking/domain/model" take BookingError;
+import "web/routing" take WebRoutes, Get, Post;
+import "web/request" take WebRequest;
+import "web/reply" take JsonReply, TextReply;
+import "http/message" take Responding;
+import "http/status" take Status;
+import "json" take Json, JsonField;
+
+object BookingRoutes {
+    has booking is RegisterBooking;
+    BookingRoutes(:booking);
+
+    routes() is WebRoutes {
+        WebRoutes(
+            Get(path: "/health", endpoint: self.health),
+            Get(path: "/bookings", endpoint: self.count),
+            Post(path: "/bookings", endpoint: self.create)
+        );
+    }
+
+    hidden async health(request is WebRequest) is Responding {
+        TextReply("ok");
+    }
+
+    hidden async count(request is WebRequest) is Responding {
+        JsonReply(Json(JsonField("count", booking.count())));
+    }
+
+    hidden async create(request is WebRequest) is Responding {
+        let body = await request.json(4096);
+        try {
+            booking.register(body.int("trainer"), body.int("start"), body.int("end"));
+            return JsonReply(value: Json(JsonField("count", booking.count())), status: Status.created);
+        } catch failure is BookingError {
+            if failure == BookingError.overlap {
+                return TextReply(text: "Time overlaps another booking", status: Status.conflict);
+            }
+            return TextReply(text: "Invalid trainer or interval", status: Status.bad_request);
+        }
+    }
+}

@@ -1,0 +1,20 @@
+module partner/gateway/http;
+
+import "../usecases/gateway" take PartnerGateway;
+import "http/client" take HttpClient;
+import "http/status" take Status;
+
+enum PartnerFailure is Error = (status(code is int));
+
+// The bootstrap owns the client. Supply a trusted, configured URL, never inbound user input.
+object HttpPartner does PartnerGateway {
+    has client is HttpClient;
+    has url is string;
+    HttpPartner(:client, :url);
+
+    async fetch() is string {
+        let reply = await client.get(url);
+        confirm reply::Head::status == Status.ok else throw PartnerFailure.status(reply::Head::code);
+        await reply.text();
+    }
+}

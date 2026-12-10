@@ -1,0 +1,15 @@
+module trainers/integrations/directory;
+
+import "../usecases/profile" take TrainerProfiles, TrainerProfile;
+import "../../partner/usecases/gateway" take PartnerGateway;
+import "json" take ParsedJson;
+
+object HttpTrainerDirectory does TrainerProfiles {
+    has upstream is PartnerGateway;
+    HttpTrainerDirectory(:upstream);
+
+    async read() is TrainerProfile {
+        let response = ParsedJson(await upstream.fetch()).root();
+        TrainerProfile(name: response.text("name"), photo_url: response.text("photo_url"));
+    }
+}
